@@ -1,0 +1,9 @@
+{
+  "version": "1.0.12",
+  "project_name": "Router Label Verification Tool",
+  "source_package_root": "Router_Label_Verification_Tool_V1.0.12_FQC_Session_Final_Gate",
+  "github_upload_folder": "01_GITHUB_UPLOAD",
+  "windows_artifact": "Router_Label_Verification_Tool_V1.0.2_Windows",
+  "windows_zip": "Router_Label_Verification_Tool_V1.0.2_Windows.zip",
+  "exe_name": "Router Label Verification Tool V1.0.2.exe"
+}

@@ -1,0 +1,30 @@
+{
+  "sn_validation": {
+    "mode": "fixed_length",
+    "enabled": true,
+    "expected_length": 18,
+    "allowed_pattern": "^[A-Z0-9-]+$"
+  },
+  "password_database": {
+    "last_path": "",
+    "auto_login_after_scan": true,
+    "worksheet": ""
+  },
+  "pon_status": {
+    "tx_power_lower": "",
+    "tx_power_upper": ""
+  },
+  "lan_port_check": {
+    "ping_ip": "192.168.1.1",
+    "warmup_count": 5,
+    "formal_count": 50,
+    "timeout": 5,
+    "allowed_loss": 0,
+    "link_stable_count": 3,
+    "poll_interval": 2.0,
+    "retest_delay": 2.0,
+    "cable_change_timeout": 120,
+    "connection_retry_delay": 1.0,
+    "connection_retry_max_delay": 5.0
+  }
+}

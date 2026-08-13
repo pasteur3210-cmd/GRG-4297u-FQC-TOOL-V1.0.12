@@ -1,0 +1,61 @@
+{
+  "profile_name": "GRG-4297u WAN Default",
+  "model": "GRG-4297u",
+  "strict_unexpected_interface": false,
+  "comparison_fields": [
+    "interface",
+    "vlan_id",
+    "connection_type",
+    "protocol"
+  ],
+  "expected_entries": [
+    {
+      "interface": "ppp0_nas0_0",
+      "vlan_id": "0",
+      "connection_type": "INTERNET",
+      "protocol": "PPPoE"
+    },
+    {
+      "interface": "nas0_1",
+      "vlan_id": "3998",
+      "connection_type": "Other",
+      "protocol": "Bridged"
+    },
+    {
+      "interface": "nas0_2",
+      "vlan_id": "3999",
+      "connection_type": "Other",
+      "protocol": "Bridged"
+    },
+    {
+      "interface": "nas0_3",
+      "vlan_id": "3998",
+      "connection_type": "VOICE",
+      "protocol": "IPoE"
+    },
+    {
+      "interface": "nas0_4",
+      "vlan_id": "4001",
+      "connection_type": "TR069",
+      "protocol": "IPoE"
+    },
+    {
+      "interface": "nas0_5",
+      "vlan_id": "1001",
+      "connection_type": "Other",
+      "protocol": "Bridged"
+    },
+    {
+      "interface": "nas0_6",
+      "vlan_id": "1002",
+      "connection_type": "Other",
+      "protocol": "Bridged"
+    },
+    {
+      "interface": "nas0_7",
+      "vlan_id": "1003",
+      "connection_type": "Other",
+      "protocol": "Bridged"
+    }
+  ]
+}

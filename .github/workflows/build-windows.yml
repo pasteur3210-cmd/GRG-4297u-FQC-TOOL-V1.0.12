@@ -1,0 +1,144 @@
+name: Build Router Label Verification Tool
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify workflow resources
+        shell: powershell
+        run: |
+          $required = @(
+            'requirements.txt',
+            'Router_Label_Verification.spec',
+            'package_release.ps1',
+            'ci_tests.zip',
+            'scripts/release_version_check.py',
+            'scripts/repository_check.py',
+            'scripts/source_package_check.py',
+            'tools/Fping.exe',
+            'HD.ico',
+            'main.py'
+          )
+          $missing = @()
+          foreach ($item in $required) {
+            if (!(Test-Path -LiteralPath $item)) {
+              $missing += $item
+            } else {
+              Write-Host "RESOURCE OK: $item"
+            }
+          }
+          if ($missing.Count -gt 0) {
+            throw ("Required workflow resources are missing:`n" + ($missing -join "`n"))
+          }
+          Write-Host 'WORKFLOW_RESOURCE_CHECK PASS'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Install Tesseract
+        shell: powershell
+        run: |
+          choco install tesseract -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Chocolatey Tesseract installation failed.' }
+      - name: Resolve and verify Tesseract runtime
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = New-Object System.Collections.Generic.List[string]
+
+          function Add-Candidate([string]$Path) {
+            if ([string]::IsNullOrWhiteSpace($Path)) { return }
+            if (-not $candidates.Contains($Path)) { $candidates.Add($Path) }
+          }
+
+          Add-Candidate 'C:\Program Files\Tesseract-OCR\tesseract.exe'
+          Add-Candidate 'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe'
+          Add-Candidate 'C:\tools\tesseract\tesseract.exe'
+          Add-Candidate 'C:\tools\tesseract-ocr\tesseract.exe'
+
+          $pathCommand = Get-Command tesseract.exe -ErrorAction SilentlyContinue
+          if ($pathCommand) { Add-Candidate $pathCommand.Source }
+
+          $chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { 'C:\ProgramData\chocolatey' }
+          $chocoLib = Join-Path $chocoRoot 'lib'
+          if (Test-Path $chocoLib) {
+            Get-ChildItem $chocoLib -Directory -Filter 'tesseract*' -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                Get-ChildItem $_.FullName -Recurse -File -Filter 'tesseract.exe' -ErrorAction SilentlyContinue |
+                  ForEach-Object { Add-Candidate $_.FullName }
+              }
+          }
+
+          $tesseractExe = $null
+          foreach ($candidate in $candidates) {
+            Write-Host "Checking Tesseract candidate: $candidate"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+              $tesseractExe = (Resolve-Path -LiteralPath $candidate).Path
+              break
+            }
+          }
+
+          if (-not $tesseractExe) {
+            throw ("Tesseract installation could not be resolved. Candidates:`n" + ($candidates -join "`n"))
+          }
+
+          $tesseractRoot = Split-Path $tesseractExe -Parent
+          $eng = Join-Path $tesseractRoot 'tessdata\eng.traineddata'
+          if (!(Test-Path -LiteralPath $eng)) {
+            throw "eng.traineddata is missing: $eng"
+          }
+
+          & $tesseractExe --version
+          if ($LASTEXITCODE -ne 0) { throw 'tesseract --version failed.' }
+
+          "TESSERACT_EXE=$tesseractExe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "TESSERACT_ROOT=$tesseractRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "TESSDATA_PREFIX=$(Join-Path $tesseractRoot 'tessdata')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $tesseractRoot | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          Write-Host "TESSERACT_EXE=$tesseractExe"
+          Write-Host "TESSERACT_ROOT=$tesseractRoot"
+          Write-Host 'TESSERACT_RUNTIME_CHECK PASS'
+      - name: Restore CI tests
+        shell: powershell
+        run: |
+          if (!(Test-Path 'ci_tests.zip')) { throw 'ci_tests.zip missing.' }
+          Expand-Archive -Path 'ci_tests.zip' -DestinationPath '.' -Force
+          if (!(Test-Path 'tests')) { throw 'tests directory was not restored.' }
+          Write-Host 'CI tests restored successfully.'
+      - name: Release version consistency
+        run: python scripts/release_version_check.py
+      - name: Tests
+        shell: powershell
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          New-Item -ItemType Directory -Force logs\test | Out-Null
+          python -m compileall -q main.py app router_oqc tests
+          if ($LASTEXITCODE -ne 0) { throw 'Python syntax compilation failed.' }
+          python -m pytest -q --junitxml=logs\test\pytest_results.xml 2>&1 | Tee-Object logs\test\pytest_console.log
+          if ($LASTEXITCODE -ne 0) { throw 'Automated tests failed.' }
+      - name: Build EXE
+        run: pyinstaller --clean --noconfirm Router_Label_Verification.spec
+      - name: Package release
+        shell: powershell
+        run: ./package_release.ps1
+      - name: Verify release package
+        shell: powershell
+        run: |
+          $zip = 'release\Router_Label_Verification_Tool_V1.0.12_Windows.zip'
+          if (!(Test-Path $zip)) { throw "Release ZIP missing: $zip" }
+          Write-Host "Release package verified: $zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Router_Label_Verification_Tool_V1.0.12_Windows
+          path: |
+            release/*.zip
+            logs/test/*
